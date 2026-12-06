@@ -51,40 +51,30 @@ fn same_content(a: &Path, b: &Path) -> bool {
     }
 }
 
-fn replace_path(text: &str, old: &str, new: &str) -> (String, usize) {
-    let mut out = String::new();
-    let mut rest = text;
-    let mut hits = 0;
-    while let Some(i) = rest.find(old) {
-        let (a, b) = rest.split_at(i);
-        let boundary = b[old.len()..]
-            .chars()
-            .next()
-            .map_or(true, |c| !(c.is_alphanumeric() || "._-/".contains(c)));
-        out.push_str(a);
-        if boundary {
-            out.push_str(new);
-            hits += 1;
-        } else {
-            out.push_str(old);
-        }
-        rest = b;
-        out.push_str(rest);
-        return (out, hits);
-    }
-    out.push_str(rest);
-    (out, hits)
-}
-
 fn rewrite_paths(text: &str, moved: &[(String, String)]) -> (String, usize) {
-    let mut t = text.to_string();
+    let mut out = String::with_capacity(text.len());
     let mut hits = 0;
-    for (old, new) in moved {
-        let (s, n) = replace_path(&t, old, new);
-        t = s;
-        hits += n;
+    let mut i = 0;
+    while i < text.len() {
+        let rest = &text[i..];
+        let hit = moved.iter().find(|(old, _)| {
+            rest.starts_with(old.as_str())
+                && rest[old.len()..]
+                    .chars()
+                    .next()
+                    .map_or(true, |c| !(c.is_alphanumeric() || "._-/".contains(c)))
+        });
+        if let Some((old, new)) = hit {
+            out.push_str(new);
+            i += old.len();
+            hits += 1;
+            continue;
+        }
+        let Some(ch) = rest.chars().next() else { break };
+        out.push(ch);
+        i += ch.len_utf8();
     }
-    (t, hits)
+    (out, hits)
 }
 
 #[derive(Clone, Copy, PartialEq)]
