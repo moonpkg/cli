@@ -1,3 +1,4 @@
+mod appimage;
 mod archive;
 mod bundle;
 mod cli;

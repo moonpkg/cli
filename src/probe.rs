@@ -137,7 +137,7 @@ pub fn file_kind(src: &Path, fname: &str) -> (String, String) {
     }
 }
 
-fn is_appimage(src: &Path) -> bool {
+pub fn is_appimage(src: &Path) -> bool {
     const MAGIC: &[u8] = b"hsqs";
     let Ok(f) = fs::File::open(src) else { return false };
     let mut r = std::io::BufReader::with_capacity(1 << 20, f);

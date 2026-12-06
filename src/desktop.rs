@@ -78,9 +78,10 @@ fn resolve_icon(files: &[PathBuf], name: &str, hint: Option<&str>) -> Option<Str
     let imgs: Vec<&PathBuf> = files
         .iter()
         .filter(|p| {
-            p.extension().and_then(|e| e.to_str()).map_or(false, |e| {
-                matches!(e.to_ascii_lowercase().as_str(), "png" | "svg" | "xpm")
-            })
+            p.file_name().map_or(false, |f| f == ".DirIcon")
+                || p.extension().and_then(|e| e.to_str()).map_or(false, |e| {
+                    matches!(e.to_ascii_lowercase().as_str(), "png" | "svg" | "xpm")
+                })
         })
         .collect();
     let stem_of = |p: &PathBuf| {
@@ -98,11 +99,19 @@ fn resolve_icon(files: &[PathBuf], name: &str, hint: Option<&str>) -> Option<Str
         } else {
             let hl = h.to_ascii_lowercase();
             let c: Vec<&PathBuf> = imgs.iter().copied().filter(|p| stem_of(p) == hl).collect();
-            return best_icon(c).or_else(|| Some(h.to_string()));
+            if let Some(i) = best_icon(c) {
+                return Some(i);
+            }
         }
     }
     let n = name.to_ascii_lowercase();
     best_icon(imgs.iter().copied().filter(|p| stem_of(p).contains(&n)).collect())
+        .or_else(|| {
+            imgs.iter()
+                .find(|p| p.file_name().map_or(false, |f| f == ".DirIcon"))
+                .map(|p| p.to_string_lossy().into_owned())
+        })
+        .or_else(|| hint.map(String::from))
 }
 
 pub fn exec_quote(p: &Path) -> String {

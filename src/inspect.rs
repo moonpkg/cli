@@ -574,7 +574,7 @@ fn report_program(d: &Dirs, src: &Path, fname: &str) -> Res<Report> {
         ));
     }
     if is_appimage {
-        notes.push("AppImages need FUSE to mount; if it fails to start, run it with --appimage-extract-and-run".into());
+        notes.push("moon unpacks the AppImage when installing, so the app runs without FUSE".into());
     }
 
     let installed = manifest_path(d, &name).exists().then(|| format!("{name} is already installed (would be replaced)"));

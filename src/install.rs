@@ -274,7 +274,26 @@ pub fn install(d: &Dirs, o: &mut InstallOpts) -> Res<()> {
 
     let stage = work.join("stage");
     fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
-    extract(&src, &fname.to_ascii_lowercase(), &stage, &name)?;
+    let lname = fname.to_ascii_lowercase();
+    if crate::appimage::is_appimage(&src, &lname) {
+        match crate::appimage::unpack(&src, &stage, &work) {
+            Ok(()) => println!(
+                "{} {} Unpacked the AppImage, it runs without FUSE",
+                cfg_now.step(),
+                cfg_now.icon(ico::PACKAGE)
+            ),
+            Err(e) => {
+                println!(
+                    "{} {} Could not unpack the AppImage ({e}), keeping it as a single file",
+                    cfg_now.step(),
+                    cfg_now.icon(ico::WARN)
+                );
+                extract(&src, &lname, &stage, &name)?;
+            }
+        }
+    } else {
+        extract(&src, &lname, &stage, &name)?;
+    }
 
     let entries: Vec<_> = fs::read_dir(&stage).map_err(|e| e.to_string())?.flatten().collect();
     let root = match entries.as_slice() {
@@ -327,6 +346,7 @@ pub fn install(d: &Dirs, o: &mut InstallOpts) -> Res<()> {
 fn finish_install(d: &Dirs, o: &InstallOpts, name: &str, dir: &Path, src_file_name: &str) -> Res<()> {
     let cfg = Config::load();
     let files = walk(dir, 8);
+    let appimage = dir.join("AppRun").is_file();
 
     let main = match &o.bin {
         Some(rel) => {
@@ -337,19 +357,25 @@ fn finish_install(d: &Dirs, o: &InstallOpts, name: &str, dir: &Path, src_file_na
             let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o755));
             p
         }
+        None if appimage && is_exec_file(&dir.join("AppRun")) => dir.join("AppRun"),
         None => pick_main(dir, &files, name).ok_or(
             "no executable found in the archive (use --bin <relative/path> to point at it)",
         )?,
     };
+    if appimage {
+        let _ = fs::set_permissions(&main, fs::Permissions::from_mode(0o755));
+    }
 
     let mut links: Vec<(String, PathBuf)> = Vec::new();
-    if let Some(bd) = ["bin", "usr/bin"].iter().map(|p| dir.join(p)).find(|p| p.is_dir()) {
-        let mut ents: Vec<PathBuf> = fs::read_dir(&bd).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
-        ents.sort();
-        for p in ents {
-            let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
-            if !fname.starts_with('.') && is_exec_file(&p) {
-                links.push((fname, p));
+    if !appimage {
+        if let Some(bd) = ["bin", "usr/bin"].iter().map(|p| dir.join(p)).find(|p| p.is_dir()) {
+            let mut ents: Vec<PathBuf> = fs::read_dir(&bd).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
+            ents.sort();
+            for p in ents {
+                let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+                if !fname.starts_with('.') && is_exec_file(&p) {
+                    links.push((fname, p));
+                }
             }
         }
     }
@@ -385,8 +411,7 @@ fn finish_install(d: &Dirs, o: &InstallOpts, name: &str, dir: &Path, src_file_na
     let portable = o.portable.as_deref();
     let mut desktop = None;
     if !o.no_desktop {
-        let is_appimage = main.extension().map_or(false, |e| e.eq_ignore_ascii_case("appimage"));
-        desktop = write_desktop(d, name, o.name.as_deref(), &files, &main, o.force_desktop || is_appimage)?;
+        desktop = write_desktop(d, name, o.name.as_deref(), &files, &main, o.force_desktop || appimage)?;
         match &desktop {
             Some(p) => println!("{} {} Menu entry {}", cfg.step(), cfg.icon(ico::LIST), p.display()),
             None => println!(
@@ -395,7 +420,7 @@ fn finish_install(d: &Dirs, o: &InstallOpts, name: &str, dir: &Path, src_file_na
             ),
         }
         if portable.is_some() {
-            let bundle = bundle_desktop(portable, name, o.name.as_deref(), &main, o.force_desktop || is_appimage)?;
+            let bundle = bundle_desktop(portable, name, o.name.as_deref(), &main, o.force_desktop || appimage)?;
             if let Some(p) = &bundle {
                 println!("{} {} Portable bundle {}", cfg.step(), cfg.icon(ico::DRIVE), p.display());
             }

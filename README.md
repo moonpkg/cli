@@ -95,12 +95,13 @@ moon install SomeApp.AppImage --portable-dir /mnt/USB/Apps
 USB/
 └── Apps/
     └── someapp/
-        ├── SomeApp.AppImage
+        ├── AppRun
         ├── someapp.desktop
-        └── icon.png
+        ├── someapp.png
+        └── usr/
 ```
 
-Command links in `~/.local/bin` and the menu entry still work; they just point into the bundle. Plug the drive into another machine and the app is there.
+An AppImage is unpacked while installing, so the app runs from its own `AppRun` with no FUSE and no `.AppImage` file left behind. Command links in `~/.local/bin` and the menu entry still work; they just point into the bundle. Plug the drive into another machine and the app is there.
 
 ### <img src="https://raw.githubusercontent.com/moonpkg/cli/main/docs/icons/SAVE.svg" width="18" alt="" valign="-4"> Exporting a bundle
 
